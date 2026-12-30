@@ -553,9 +553,10 @@ def set_status_code(
 
 def get_default_span_details(scope: dict) -> tuple[str, dict]:
     """
-    Default span name is the HTTP method and URL path, or just the method.
-    https://github.com/open-telemetry/opentelemetry-specification/pull/3165
-    https://opentelemetry.io/docs/reference/specification/trace/semantic_conventions/http/#name
+    For HTTP, the default span name is the HTTP method only, because the
+    middleware has no low-cardinality route to add to it. Websocket spans
+    keep the path.
+    https://github.com/open-telemetry/semantic-conventions/blob/v1.45.0/docs/http/http-spans.md#name
 
     Args:
         scope: the ASGI scope dictionary
@@ -566,11 +567,13 @@ def get_default_span_details(scope: dict) -> tuple[str, dict]:
     method = sanitize_method(scope.get("method", "").strip())
     if method == "_OTHER":
         method = "HTTP"
-    if method and path:  # http
+    if scope.get("type") == "http":
+        return method, {}
+    if method and path:
         return f"{method} {path}", {}
     if path:  # websocket
         return path, {}
-    return method, {}  # http with no path
+    return method, {}
 
 
 def _collect_target_attribute(

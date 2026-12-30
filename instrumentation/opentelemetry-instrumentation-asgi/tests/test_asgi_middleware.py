@@ -412,12 +412,12 @@ class TestAsgiApplication(AsyncAsgiTestBase):
 
         expected_old = [
             {
-                "name": "GET / http receive",
+                "name": "GET http receive",
                 "kind": trace_api.SpanKind.INTERNAL,
                 "attributes": {"asgi.event.type": "http.request"},
             },
             {
-                "name": "GET / http send",
+                "name": "GET http send",
                 "kind": trace_api.SpanKind.INTERNAL,
                 "attributes": {
                     HTTP_STATUS_CODE: 200,
@@ -425,12 +425,12 @@ class TestAsgiApplication(AsyncAsgiTestBase):
                 },
             },
             {
-                "name": "GET / http send",
+                "name": "GET http send",
                 "kind": trace_api.SpanKind.INTERNAL,
                 "attributes": {"asgi.event.type": "http.response.body"},
             },
             {
-                "name": "GET /",
+                "name": "GET",
                 "kind": trace_api.SpanKind.SERVER,
                 "attributes": {
                     HTTP_METHOD: "GET",
@@ -448,12 +448,12 @@ class TestAsgiApplication(AsyncAsgiTestBase):
         ]
         expected_new = [
             {
-                "name": "GET / http receive",
+                "name": "GET http receive",
                 "kind": trace_api.SpanKind.INTERNAL,
                 "attributes": {"asgi.event.type": "http.request"},
             },
             {
-                "name": "GET / http send",
+                "name": "GET http send",
                 "kind": trace_api.SpanKind.INTERNAL,
                 "attributes": {
                     HTTP_RESPONSE_STATUS_CODE: 200,
@@ -461,12 +461,12 @@ class TestAsgiApplication(AsyncAsgiTestBase):
                 },
             },
             {
-                "name": "GET / http send",
+                "name": "GET http send",
                 "kind": trace_api.SpanKind.INTERNAL,
                 "attributes": {"asgi.event.type": "http.response.body"},
             },
             {
-                "name": "GET /",
+                "name": "GET",
                 "kind": trace_api.SpanKind.SERVER,
                 "attributes": {
                     HTTP_REQUEST_METHOD: "GET",
@@ -483,12 +483,12 @@ class TestAsgiApplication(AsyncAsgiTestBase):
         ]
         expected_both = [
             {
-                "name": "GET / http receive",
+                "name": "GET http receive",
                 "kind": trace_api.SpanKind.INTERNAL,
                 "attributes": {"asgi.event.type": "http.request"},
             },
             {
-                "name": "GET / http send",
+                "name": "GET http send",
                 "kind": trace_api.SpanKind.INTERNAL,
                 "attributes": {
                     HTTP_STATUS_CODE: 200,
@@ -497,12 +497,12 @@ class TestAsgiApplication(AsyncAsgiTestBase):
                 },
             },
             {
-                "name": "GET / http send",
+                "name": "GET http send",
                 "kind": trace_api.SpanKind.INTERNAL,
                 "attributes": {"asgi.event.type": "http.response.body"},
             },
             {
-                "name": "GET /",
+                "name": "GET",
                 "kind": trace_api.SpanKind.SERVER,
                 "attributes": {
                     HTTP_REQUEST_METHOD: "GET",
@@ -616,7 +616,7 @@ class TestAsgiApplication(AsyncAsgiTestBase):
 
         def add_more_body_spans(expected: list):
             more_body_span = {
-                "name": "GET / http send",
+                "name": "GET http send",
                 "kind": trace_api.SpanKind.INTERNAL,
                 "attributes": {"asgi.event.type": "http.response.body"},
             }
@@ -646,9 +646,9 @@ class TestAsgiApplication(AsyncAsgiTestBase):
         the `exclude_receive_span` or `exclude_send_span` attributes are set.
         """
         cases = [
-            (["receive", "send"], ["GET / http receive", "GET / http send"]),
-            (["send"], ["GET / http send"]),
-            (["receive"], ["GET / http receive"]),
+            (["receive", "send"], ["GET http receive", "GET http send"]),
+            (["send"], ["GET http send"]),
+            (["receive"], ["GET http receive"]),
             ([], []),
         ]
         for exclude_spans, excluded_spans in cases:
@@ -665,10 +665,10 @@ class TestAsgiApplication(AsyncAsgiTestBase):
 
     async def test_exclude_internal_spans_from_env(self):
         cases = [
-            ("receive,send", {"GET /"}),
-            (" send ", {"GET /", "GET / http receive"}),
-            ("receive", {"GET /", "GET / http send"}),
-            ("", {"GET /", "GET / http receive", "GET / http send"}),
+            ("receive,send", {"GET"}),
+            (" send ", {"GET", "GET http receive"}),
+            ("receive", {"GET", "GET http send"}),
+            ("", {"GET", "GET http receive", "GET http send"}),
         ]
         for env_value, expected_span_names in cases:
             with self.subTest(env_value=env_value):
@@ -693,7 +693,7 @@ class TestAsgiApplication(AsyncAsgiTestBase):
         await self.send_default_request()
         await self.get_all_output()
         span_names = {span.name for span in self.get_finished_spans()}
-        self.assertEqual(span_names, {"GET /", "GET / http receive", "GET / http send"})
+        self.assertEqual(span_names, {"GET", "GET http receive", "GET http send"})
 
     async def test_trailers(self):
         """Test that trailers are emitted as expected and that the server span is ended
@@ -705,12 +705,12 @@ class TestAsgiApplication(AsyncAsgiTestBase):
 
         def add_body_and_trailer_span(expected: list):
             body_span = {
-                "name": "GET / http send",
+                "name": "GET http send",
                 "kind": trace_api.SpanKind.INTERNAL,
                 "attributes": {"asgi.event.type": "http.response.body"},
             }
             trailer_span = {
-                "name": "GET / http send",
+                "name": "GET http send",
                 "kind": trace_api.SpanKind.INTERNAL,
                 "attributes": {"asgi.event.type": "http.response.trailers"},
             }
@@ -739,7 +739,7 @@ class TestAsgiApplication(AsyncAsgiTestBase):
                 if entry["kind"] == trace_api.SpanKind.SERVER:
                     entry["name"] = span_name
                 else:
-                    entry["name"] = " ".join([span_name] + entry["name"].split(" ")[2:])
+                    entry["name"] = " ".join([span_name] + entry["name"].split(" ")[1:])
             return expected
 
         app = otel_asgi.OpenTelemetryMiddleware(simple_asgi, default_span_details=get_predefined_span_details)
@@ -1396,9 +1396,9 @@ class TestAsgiApplication(AsyncAsgiTestBase):
             for entry in expected:
                 if entry["kind"] == trace_api.SpanKind.SERVER:
                     entry["name"] = "name from server hook"
-                elif entry["name"] == "GET / http receive":
+                elif entry["name"] == "GET http receive":
                     entry["name"] = "name from client request hook"
-                elif entry["name"] == "GET / http send":
+                elif entry["name"] == "GET http send":
                     entry["attributes"].update({"attr-from-hook": "value"})
             return expected
 
@@ -1427,9 +1427,9 @@ class TestAsgiApplication(AsyncAsgiTestBase):
             for entry in expected:
                 if entry["kind"] == trace_api.SpanKind.SERVER:
                     entry["events"] = [exception_event("server request")]
-                elif entry["name"] == "GET / http receive":
+                elif entry["name"] == "GET http receive":
                     entry["events"] = [exception_event("client request")]
-                elif entry["name"] == "GET / http send":
+                elif entry["name"] == "GET http send":
                     entry["events"] = [exception_event("client response")]
 
             return expected
@@ -2092,6 +2092,14 @@ class TestAsgiAttributes(unittest.TestCase):
             "HTTP_TARGET values is not None",
         )
 
+    def test_default_span_details_omits_path(self):
+        scope = {"type": "http", "method": "GET", "path": "/users/42"}
+        self.assertEqual(otel_asgi.get_default_span_details(scope), ("GET", {}))
+
+    def test_default_span_details_unknown_method(self):
+        scope = {"type": "http", "method": "FOO", "path": "/users/42"}
+        self.assertEqual(otel_asgi.get_default_span_details(scope), ("HTTP", {}))
+
 
 class TestWrappedApplication(AsyncAsgiTestBase):
     async def test_mark_span_internal_in_presence_of_span_from_other_framework(
@@ -2543,7 +2551,7 @@ class TestAsgiRequestBodyCapture(AsyncAsgiTestBase):
         outputs = await self.get_all_output()
         await self.communicator.wait()
         self.assertEqual(outputs[1]["body"], b'{"hello": "world"}')
-        middleware_spans = [span for span in self.get_finished_spans() if span.name == "POST /"]
+        middleware_spans = [span for span in self.get_finished_spans() if span.name == "POST"]
         self.assertEqual(len(middleware_spans), 1)
         self.assertEqual(middleware_spans[0].kind, SpanKind.INTERNAL)
         for span in self.get_finished_spans():

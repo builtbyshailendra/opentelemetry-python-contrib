@@ -1,0 +1,1 @@
+`opentelemetry-instrumentation-asgi`: Use only the HTTP method as the default span name for HTTP requests
